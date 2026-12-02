@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FaComments, FaMinus, FaRedo } from "react-icons/fa";
+import { FaArrowLeft, FaComments, FaMinus, FaRedo } from "react-icons/fa";
 import PoolVisual from "@/components/PoolVisual";
+import QuoteRequest from "@/components/QuoteRequest";
 import SelectionCards from "@/components/SelectionCards";
 
 import type { WizardImage } from "@/sanity/queries";
@@ -14,6 +15,7 @@ import {
   getFilterSize,
   getSteps,
   getVolume,
+  groupMaterialList,
 } from "@/lib/quoteFlow";
 
 function AssistantBubble({ children }: { children: React.ReactNode }) {
@@ -70,6 +72,22 @@ export default function QuoteChat({ images = {} }: { images?: Record<string, Wiz
     saveAnswer(value);
   }
 
+  // Bir önceki soruya döner. Sonraki sorular önceki cevaplara bağlı olduğu için
+  // o sorunun ve ondan sonraki tüm cevaplar silinir.
+  function goBack() {
+    const prevIndex = Math.min(stepIndex, steps.length) - 1;
+    if (prevIndex < 0) return;
+    const prev = steps[prevIndex];
+
+    const kept: Answers = {};
+    for (const step of steps.slice(0, prevIndex)) kept[step.key] = answers[step.key];
+
+    setAnswers(kept);
+    setStepIndex(prevIndex);
+    setInput(prev.kind === "number" ? String(answers[prev.key] ?? "").replace(".", ",") : "");
+    setError("");
+  }
+
   function restart() {
     setAnswers({});
     setStepIndex(0);
@@ -81,12 +99,7 @@ export default function QuoteChat({ images = {} }: { images?: Record<string, Wiz
   const hasFilter = getFilterSize(answers) !== undefined;
   const materialList = buildMaterialList(answers);
 
-  const listGroups = [
-    { title: "Ekipmanlar", items: materialList.filter((i) => !i.group) },
-    { title: "Tesisat", items: materialList.filter((i) => i.group === "tesisat") },
-    { title: "Aydınlatma", items: materialList.filter((i) => i.group === "aydinlatma") },
-        { title: "Ek ürünler", items: materialList.filter((i) => i.group === "ekstra") },
-  ].filter((g) => g.items.length > 0);
+  const listGroups = groupMaterialList(materialList);
 
   return (
     <>
@@ -150,7 +163,8 @@ export default function QuoteChat({ images = {} }: { images?: Record<string, Wiz
                 {!hasFilter ? (
                   <>
                     Havuzunuzun yaklaşık hacmi <strong>{fmt(volume)} m³</strong>. Bu
-                    büyüklükteki havuzlar için lütfen ekibimizle görüşün.
+                    büyüklükteki havuzlar için ekibimiz size özel bir çözüm hazırlayacak.
+                    Bilgilerinizi aşağıdan bize iletebilirsiniz.
                   </>
                 ) : (
                   <>
@@ -177,7 +191,9 @@ export default function QuoteChat({ images = {} }: { images?: Record<string, Wiz
                         </ul>
                       </div>
                     ))}
-                    <p className="mt-2 text-ink/60">Sıradaki adımlar yakında burada olacak.</p>
+                    <p className="mt-3 text-ink/60">
+                      Fiyat teklifi almak için listeyi aşağıdan bize gönderebilirsiniz.
+                    </p>
                   </>
                 )}
               </AssistantBubble>
@@ -224,13 +240,15 @@ export default function QuoteChat({ images = {} }: { images?: Record<string, Wiz
               </div>
             )}
 
-            {done && (
-              <button type="button" onClick={restart}
-                className="w-full rounded-xl border border-line px-4 py-2.5 text-sm text-navy hover:bg-slate-50"
+            {!done && stepIndex > 0 && (
+              <button type="button" onClick={goBack}
+                className="mt-3 flex items-center gap-1.5 text-xs text-ink/60 hover:text-navy"
               >
-                Baştan başla
+                <FaArrowLeft className="h-3 w-3" /> Önceki soruya dön
               </button>
             )}
+
+            {done && <QuoteRequest answers={answers} onRestart={restart} onBack={goBack} />}
           </div>
         </div>
       )}

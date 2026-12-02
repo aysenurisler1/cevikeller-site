@@ -29,7 +29,8 @@ export async function POST(request: Request) {
       // Resend hesabı doğrulanmış bir alan adına sahip olana kadar bu
       // varsayılan gönderici adresi kullanılıyor.
       from: "Çevikeller Web Sitesi <onboarding@resend.dev>",
-      to: contact.emailPlaceholder,
+      // FORM_TO_EMAIL tanımlı değilse sitede görünen firma adresine gönderilir
+      to: process.env.FORM_TO_EMAIL || contact.emailPlaceholder,
       replyTo: email,
       subject: `Web sitesi mesajı — ${name}`,
       text: `Gönderen: ${name}\nE-posta: ${email}\n\n${message}`,

@@ -451,3 +451,64 @@ export function formatAnswer(step: Step, value: string | number) {
   }
   return `${String(value).replace(".", ",")} ${step.unit ?? ""}`;
 }
+
+// Malzeme listesini ekranda ve mesajlarda gösterilecek başlıklara ayırır
+export function groupMaterialList(items: ListItem[]) {
+  return [
+    { title: "Ekipmanlar", items: items.filter((i) => !i.group) },
+    { title: "Tesisat", items: items.filter((i) => i.group === "tesisat") },
+    { title: "Aydınlatma", items: items.filter((i) => i.group === "aydinlatma") },
+    { title: "Ek ürünler", items: items.filter((i) => i.group === "ekstra") },
+  ].filter((g) => g.items.length > 0);
+}
+
+// Dışarıdan gelen cevapları adım adım doğrular; geçersiz ilk cevapta durur.
+// Sunucu, teklif e-postasını istemcinin gönderdiği metne değil bu cevaplara göre oluşturur.
+export function sanitizeAnswers(raw: unknown): Answers {
+  const clean: Answers = {};
+  if (typeof raw !== "object" || raw === null) return clean;
+  const input = raw as Record<string, unknown>;
+
+  for (let i = 0; ; i++) {
+    const step = getSteps(clean)[i];
+    if (!step) break;
+    const value = input[step.key];
+
+    if (step.kind === "choice") {
+      if (!step.options?.some((o) => o.value === String(value))) break;
+      clean[step.key] = String(value);
+    } else {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < (step.min ?? 0) || n > (step.max ?? Infinity)) break;
+      if (step.key === "deepDepth" && n < Number(clean.shallowDepth)) break;
+      clean[step.key] = n;
+    }
+  }
+  return clean;
+}
+
+// Havuz bilgileri ve malzeme listesinin düz metin özeti (WhatsApp ve e-posta için)
+export function buildQuoteSummary(a: Answers): string {
+  // Seçimler malzeme listesine zaten yansıdığı için burada yalnızca temel ölçüler yazılır
+  const lines: string[] = [
+    "HAVUZ BİLGİLERİ",
+    `• Kullanım: ${labelOf(BASE_STEPS[0].options ?? [], a.poolType)}`,
+    `• Ölçüler: ${fmt(Number(a.length))} × ${fmt(Number(a.width))} m`,
+    `• Derinlik: ${fmt(Number(a.shallowDepth))} – ${fmt(Number(a.deepDepth))} m`,
+  ];
+
+  const volume = getVolume(a);
+  if (volume !== null) lines.push(`• Yaklaşık hacim: ${fmt(volume)} m³`);
+
+  const groups = groupMaterialList(buildMaterialList(a));
+  if (groups.length === 0) {
+    lines.push("", "Bu büyüklükteki havuz için ekibinizle görüşmek istiyorum.");
+  }
+  for (const g of groups) {
+    lines.push("", g.title.toLocaleUpperCase("tr-TR"));
+    for (const item of g.items) {
+      lines.push(`• ${item.name}: ${item.quantity}${item.note ? ` (${item.note})` : ""}`);
+    }
+  }
+  return lines.join("\n");
+}

@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { FaArrowLeft, FaCheckCircle, FaEnvelope, FaRedo, FaWhatsapp } from "react-icons/fa";
+import {
+  FaArrowLeft,
+  FaCheckCircle,
+  FaEnvelope,
+  FaFileExcel,
+  FaFilePdf,
+  FaRedo,
+  FaWhatsapp,
+} from "react-icons/fa";
 import { contact } from "@/data/content";
 import { type Answers, buildQuoteSummary } from "@/lib/quoteFlow";
 
@@ -13,16 +21,55 @@ const inputClass =
 // Asistan bittiğinde listeyi firmaya iletmek için gösterilen alt panel
 export default function QuoteRequest({
   answers,
+  hasList,
   onRestart,
   onBack,
 }: {
   answers: Answers;
+  hasList: boolean;
   onRestart: () => void;
   onBack: () => void;
 }) {
   const [status, setStatus] = useState<Status>("actions");
   const [form, setForm] = useState({ name: "", phone: "", email: "", note: "" });
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState<"pdf" | "xlsx" | null>(null);
+  const [downloadError, setDownloadError] = useState("");
+
+  // Dosyayı sunucuda oluşturup tarayıcının indirme özelliğiyle kaydeder.
+  // Telefonda telefonun, bilgisayarda bilgisayarın İndirilenler klasörüne iner.
+  async function download(format: "pdf" | "xlsx") {
+    setDownloading(format);
+    setDownloadError("");
+    try {
+      const res = await fetch("/api/quote/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, answers }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Dosya indirilemedi.");
+      }
+
+      const fileName =
+        res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ??
+        `cevikeller-malzeme-listesi.${format}`;
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      // Bazı mobil tarayıcılar indirmeye geç başladığı için adres hemen silinmez
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : "Dosya indirilemedi.");
+    } finally {
+      setDownloading(null);
+    }
+  }
 
   const whatsappText = `Merhaba, teklif asistanında oluşturduğum liste için fiyat teklifi almak istiyorum.\n\n${buildQuoteSummary(answers)}`;
   const whatsappUrl = `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(whatsappText)}`;
@@ -115,6 +162,23 @@ export default function QuoteRequest({
       >
         <FaWhatsapp className="h-4 w-4" /> WhatsApp&apos;tan gönder
       </a>
+      {hasList && (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => download("pdf")} disabled={downloading !== null}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-navy hover:bg-slate-50 disabled:opacity-60"
+          >
+            <FaFilePdf className="h-4 w-4 text-red-600" />
+            {downloading === "pdf" ? "Hazırlanıyor…" : "PDF indir"}
+          </button>
+          <button type="button" onClick={() => download("xlsx")} disabled={downloading !== null}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-navy hover:bg-slate-50 disabled:opacity-60"
+          >
+            <FaFileExcel className="h-4 w-4 text-green-700" />
+            {downloading === "xlsx" ? "Hazırlanıyor…" : "Excel indir"}
+          </button>
+        </div>
+      )}
+      {downloadError && <p className="text-xs text-red-600">{downloadError}</p>}
       <div className="flex">
         <button type="button" onClick={onBack}
           className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs text-ink/60 hover:bg-slate-50"

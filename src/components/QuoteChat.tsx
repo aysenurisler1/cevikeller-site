@@ -248,7 +248,7 @@ export default function QuoteChat({ images = {} }: { images?: Record<string, Wiz
               </button>
             )}
 
-            {done && <QuoteRequest answers={answers} onRestart={restart} onBack={goBack} />}
+            {done && <QuoteRequest answers={answers} hasList={materialList.length > 0} onRestart={restart} onBack={goBack} />}
           </div>
         </div>
       )}

@@ -487,18 +487,21 @@ export function sanitizeAnswers(raw: unknown): Answers {
   return clean;
 }
 
+// Havuzun temel bilgileri. Diğer seçimler malzeme listesine zaten yansıdığı için burada yalnızca ölçüler var.
+export function buildPoolInfo(a: Answers): { label: string; value: string }[] {
+  const info = [
+    { label: "Kullanım", value: labelOf(BASE_STEPS[0].options ?? [], a.poolType) },
+    { label: "Ölçüler", value: `${fmt(Number(a.length))} × ${fmt(Number(a.width))} m` },
+    { label: "Derinlik", value: `${fmt(Number(a.shallowDepth))} – ${fmt(Number(a.deepDepth))} m` },
+  ];
+  const volume = getVolume(a);
+  if (volume !== null) info.push({ label: "Yaklaşık hacim", value: `${fmt(volume)} m³` });
+  return info;
+}
+
 // Havuz bilgileri ve malzeme listesinin düz metin özeti (WhatsApp ve e-posta için)
 export function buildQuoteSummary(a: Answers): string {
-  // Seçimler malzeme listesine zaten yansıdığı için burada yalnızca temel ölçüler yazılır
-  const lines: string[] = [
-    "HAVUZ BİLGİLERİ",
-    `• Kullanım: ${labelOf(BASE_STEPS[0].options ?? [], a.poolType)}`,
-    `• Ölçüler: ${fmt(Number(a.length))} × ${fmt(Number(a.width))} m`,
-    `• Derinlik: ${fmt(Number(a.shallowDepth))} – ${fmt(Number(a.deepDepth))} m`,
-  ];
-
-  const volume = getVolume(a);
-  if (volume !== null) lines.push(`• Yaklaşık hacim: ${fmt(volume)} m³`);
+  const lines: string[] = ["HAVUZ BİLGİLERİ", ...buildPoolInfo(a).map((i) => `• ${i.label}: ${i.value}`)];
 
   const groups = groupMaterialList(buildMaterialList(a));
   if (groups.length === 0) {

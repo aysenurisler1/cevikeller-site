@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { FaSearch } from "react-icons/fa";
+import SearchBox from "@/components/SearchBox";
 
 const NAV_ITEMS = [
   { href: "/", label: "Anasayfa" },
@@ -16,6 +18,7 @@ const NAV_ITEMS = [
 export default function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 bg-navy-deep text-white shadow-lg shadow-black/10">
@@ -31,6 +34,12 @@ export default function Header() {
           />
         </Link>
 
+        {/* Geniş ekranda arama kutusu menüde görünür */}
+        <div className="hidden max-w-xs flex-1 px-6 lg:block xl:max-w-sm">
+          <SearchBox />
+        </div>
+
+        <div className="flex items-center gap-3">
         <nav className="hidden items-center gap-8 md:flex">
           {NAV_ITEMS.map((item) => {
             const active =
@@ -58,9 +67,26 @@ export default function Header() {
           </Link>
         </nav>
 
+        {/* Dar ekranda büyüteç, arama satırını açar */}
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            setSearchOpen((v) => !v);
+            setOpen(false);
+          }}
+          aria-expanded={searchOpen}
+          aria-label="Ürün ara"
+          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 lg:hidden"
+        >
+          <FaSearch className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((v) => !v);
+            setSearchOpen(false);
+          }}
           aria-expanded={open}
           aria-label="Menüyü aç/kapat"
           className="flex h-9 w-9 flex-col items-center justify-center gap-1.5 md:hidden"
@@ -69,7 +95,14 @@ export default function Header() {
           <span className="block h-[2px] w-6 bg-white" />
           <span className="block h-[2px] w-6 bg-white" />
         </button>
+        </div>
       </div>
+
+      {searchOpen && (
+        <div className="border-t border-white/10 px-6 py-3 lg:hidden">
+          <SearchBox autoFocus onNavigate={() => setSearchOpen(false)} />
+        </div>
+      )}
 
       {open && (
         <nav className="flex flex-col border-t border-white/10 px-6 py-4 md:hidden">

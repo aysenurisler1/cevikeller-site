@@ -79,6 +79,44 @@ export async function getProductBySlug(slug: string): Promise<SanityProductDetai
 }
 
 
+// ─── Ürün araması ────────────────────────────────────────────────
+
+export type SearchableProduct = {
+  _id: string;
+  name: string;
+  slug: string;
+  categorySlug: string;
+  description?: string;
+  variants?: string[];
+  colors?: string[];
+  imageUrl?: string;
+  options?: { name: string; group?: string; code?: string; description?: string }[];
+};
+
+const SEARCH_PRODUCTS_QUERY = `*[_type == "product" && defined(slug.current)] | order(name asc) {
+  _id,
+  name,
+  "slug": slug.current,
+  categorySlug,
+  description,
+  variants,
+  colors,
+  "imageUrl": image.asset->url,
+  options[] { name, group, code, description }
+}`;
+
+// Aramada kullanılan alanlarıyla tüm ürünler. Ürün sayısı az olduğu için arama sunucuda bellekte yapılır.
+export async function getSearchProducts(): Promise<SearchableProduct[]> {
+  if (!isSanityConfigured) return [];
+
+  try {
+    return await client.fetch(SEARCH_PRODUCTS_QUERY, {}, { next: { revalidate: 60 } });
+  } catch (err) {
+    console.error("Arama için ürünler çekilemedi:", err);
+    return [];
+  }
+}
+
 // ─── Teklif asistanı ─────────────────────────────────────────────
 
 export type WizardImage = { name: string; imageUrl: string };
